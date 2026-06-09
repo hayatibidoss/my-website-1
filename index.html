@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simple Integration Calculator</title>
+
+<style>
+body{
+    font-family:Arial,Helvetica,sans-serif;
+    max-width:900px;
+    margin:20px auto;
+    padding:20px;
+    background:#f5f7fa;
+}
+
+h1{
+    text-align:center;
+}
+
+.panel{
+    background:white;
+    padding:15px;
+    border-radius:10px;
+    box-shadow:0 2px 8px rgba(0,0,0,.1);
+}
+
+.controls{
+    display:grid;
+    grid-template-columns:2fr 1fr 1fr auto;
+    gap:10px;
+    margin-bottom:15px;
+}
+
+input{
+    padding:10px;
+    font-size:16px;
+}
+
+button{
+    padding:10px 20px;
+    font-size:16px;
+    cursor:pointer;
+    border:none;
+    background:#1976d2;
+    color:white;
+    border-radius:6px;
+}
+
+button:hover{
+    background:#1259a5;
+}
+
+#result{
+    margin-top:10px;
+    font-size:20px;
+    font-weight:bold;
+}
+
+canvas{
+    width:100%;
+    height:450px;
+    border:1px solid #ccc;
+    border-radius:8px;
+    background:white;
+}
+</style>
+</head>
+<body>
+
+<h1>Integration Calculator</h1>
+
+<div class="panel">
+
+<div class="controls">
+    <input id="func" value="sin(x)"
+           placeholder="Function, e.g. x*x, sin(x), exp(-x*x)">
+    <input id="a" type="number" value="0">
+    <input id="b" type="number" value="3.14159">
+    <button onclick="calculate()">Integrate</button>
+</div>
+
+<canvas id="graph" width="850" height="450"></canvas>
+
+<div id="result"></div>
+
+</div>
+
+<script>
+const canvas = document.getElementById("graph");
+const ctx = canvas.getContext("2d");
+
+function makeFunction(expr){
+    return new Function(
+        "x",
+        `
+        const {
+            sin,cos,tan,
+            asin,acos,atan,
+            sqrt,pow,exp,
+            log,abs,
+            PI,E
+        } = Math;
+        return ${expr};
+        `
+    );
+}
+
+function simpson(f,a,b,n=1000){
+    if(n % 2) n++;
+
+    const h=(b-a)/n;
+
+    let sum=f(a)+f(b);
+
+    for(let i=1;i<n;i++){
+        const x=a+i*h;
+        sum+=f(x)*(i%2===0?2:4);
+    }
+
+    return sum*h/3;
+}
+
+function drawGraph(f,a,b){
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    const samples=500;
+
+    let ymin=Infinity;
+    let ymax=-Infinity;
+
+    for(let i=0;i<=samples;i++){
+        const x=a+(b-a)*i/samples;
+
+        try{
+            const y=f(x);
+            if(isFinite(y)){
+                ymin=Math.min(ymin,y);
+                ymax=Math.max(ymax,y);
+            }
+        }catch{}
+    }
+
+    if(ymin===ymax){
+        ymin-=1;
+        ymax+=1;
+    }
+
+    const pad=40;
+
+    const sx=x=>
+        pad+(x-a)*(canvas.width-2*pad)/(b-a);
+
+    const sy=y=>
+        canvas.height-pad-
+        (y-ymin)*(canvas.height-2*pad)/(ymax-ymin);
+
+    // axes
+    ctx.strokeStyle="#aaa";
+    ctx.lineWidth=1;
+
+    if(ymin<=0 && ymax>=0){
+        ctx.beginPath();
+        ctx.moveTo(pad,sy(0));
+        ctx.lineTo(canvas.width-pad,sy(0));
+        ctx.stroke();
+    }
+
+    if(a<=0 && b>=0){
+        ctx.beginPath();
+        ctx.moveTo(sx(0),pad);
+        ctx.lineTo(sx(0),canvas.height-pad);
+        ctx.stroke();
+    }
+
+    // shaded integral area
+    ctx.beginPath();
+    ctx.moveTo(sx(a),sy(0));
+
+    for(let i=0;i<=samples;i++){
+        const x=a+(b-a)*i/samples;
+        ctx.lineTo(sx(x),sy(f(x)));
+    }
+
+    ctx.lineTo(sx(b),sy(0));
+    ctx.closePath();
+
+    ctx.fillStyle="rgba(25,118,210,0.25)";
+    ctx.fill();
+
+    // function curve
+    ctx.beginPath();
+
+    for(let i=0;i<=samples;i++){
+        const x=a+(b-a)*i/samples;
+        const y=f(x);
+
+        if(i===0)
+            ctx.moveTo(sx(x),sy(y));
+        else
+            ctx.lineTo(sx(x),sy(y));
+    }
+
+    ctx.strokeStyle="#1976d2";
+    ctx.lineWidth=3;
+    ctx.stroke();
+}
+
+function calculate(){
+
+    try{
+
+        const expr=document.getElementById("func").value;
+        const a=parseFloat(document.getElementById("a").value);
+        const b=parseFloat(document.getElementById("b").value);
+
+        const f=makeFunction(expr);
+
+        const area=simpson(f,a,b);
+
+        drawGraph(f,a,b);
+
+        document.getElementById("result").innerHTML=
+            `∫<sub>${a}</sub><sup>${b}</sup> ${expr} dx = ${area.toFixed(8)}`;
+
+    }catch(err){
+
+        document.getElementById("result").textContent=
+            "Invalid function.";
+
+    }
+}
+
+calculate();
+</script>
+
+</body>
+</html>
